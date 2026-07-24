@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JOOHAN 비밀 스마트 단톡방</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Nanum Gothic', sans-serif; }
+    body { background-color: #f4f9f4; display: flex; justify-content: center; align-items: center; min-height: 100vh; color: #333; }
+    
+    .phone-container { 
+      width: 375px; 
+      height: 680px; 
+      background: white; 
+      border-radius: 30px; 
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1); 
+      position: relative; 
+      overflow: hidden; 
+      border: 8px solid #2d5a27; 
+      display: flex; 
+      flex-direction: column; 
+    }
+
+    .screen { display: none; width: 100%; height: 100%; padding: 20px; flex-direction: column; justify-content: space-between; }
+    .screen.active { display: flex; }
+    
+    .logo-container { background-color: #ffd857; padding: 10px; border-radius: 12px; text-align: center; margin-bottom: 10px; cursor: pointer; }
+    .logo-text { font-size: 28px; font-weight: 900; color: #000; font-style: italic; letter-spacing: 2px; }
+    
+    .bamboo-bg { display: flex; justify-content: space-around; align-items: flex-end; height: 120px; margin: 5px 0; }
+    .bamboo-stem { width: 16px; height: 100%; background: linear-gradient(to right, #4caf50, #81c784); border-radius: 4px; position: relative; }
+    .bamboo-stem::after, .bamboo-stem::before { content: ''; position: absolute; width: 100%; height: 4px; background-color: #2e7d32; }
+    .bamboo-stem::after { top: 30%; } .bamboo-stem::before { top: 70%; }
+    
+    .login-box { background: #f9f9f9; padding: 15px; border-radius: 15px; border: 1px solid #eee; text-align: center; }
+    .login-title { font-weight: bold; margin-bottom: 10px; font-size: 15px; color: #2d5a27; }
+
+    .btn { background-color: #4caf50; color: white; border: none; padding: 12px; border-radius: 10px; font-size: 16px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 8px; }
+    .btn:hover { background-color: #388e3c; }
+    
+    input[type="text"], input[type="password"] { 
+      width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 10px; font-size: 15px; outline: none; text-align: center; margin-bottom: 8px; 
+    }
+
+    /* --- 채팅창 --- */
+    .chat-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #e8f5e9; padding-bottom: 10px; }
+    .chat-title { font-size: 15px; font-weight: bold; color: #2d5a27; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+    
+    .header-btns { display: flex; gap: 5px; }
+    .invite-btn { background: #ffd857; border: none; padding: 5px 10px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; }
+    .logout-btn { background: #f5f5f5; border: 1px solid #ccc; padding: 5px 8px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+
+    .chat-messages { flex-grow: 1; overflow-y: auto; padding: 10px 0; display: flex; flex-direction: column; gap: 10px; }
+    
+    .message-bubble { max-width: 75%; padding: 10px; border-radius: 12px; font-size: 14px; position: relative; line-height: 1.4; word-break: break-all; }
+    .message-sender { font-size: 11px; font-weight: bold; color: #666; margin-bottom: 3px; }
+    
+    .msg-other { align-self: flex-start; background: #e8f5e9; border-top-left-radius: 2px; }
+    .msg-me { align-self: flex-end; background: #ffd857; border-top-right-radius: 2px; text-align: left; }
+
+    /* ❌ 지우기 버튼 (내 글이거나 마스터일 때 등장!) */
+    .msg-delete-btn { position: absolute; top: -6px; right: -6px; background: #e53935; color: white; border: none; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; cursor: pointer; line-height: 18px; text-align: center; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+    .chat-input-box { display: flex; gap: 8px; padding-top: 10px; border-top: 2px solid #e8f5e9; }
+    .chat-input { flex-grow: 1; text-align: left !important; padding: 10px !important; margin-bottom: 0 !important; }
+    .send-btn { background-color: #2d5a27; color: white; border: none; padding: 0 15px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <div class="phone-container">
+    <div id="screen-login" class="screen active">
+      <div>
+        <div class="logo-container" onclick="askAdminPassword()">
+          <div class="logo-text">JOOHAN</div>
+        </div>
+        <h1 style="text-align: center; color: #2d5a27; margin-top: 5px; font-size: 22px;">스마트 비밀 단톡방</h1>
+        <p style="text-align: center; color: #666; font-size: 13px;">친구를 초대해 우리만의 채팅방을 만드세요!</p>
+        
+        <div class="bamboo-bg">
+          <div class="bamboo-stem"></div>
+          <div class="bamboo-stem" style="height: 80%;"></div>
+          <div class="bamboo-stem" style="height: 90%;"></div>
+        </div>
+      </div>
+
+      <div class="login-box">
+        <p class="login-title">아이디와 비밀번호 입력 🔐</p>
+        <input type="text" id="chat-nickname" placeholder="내 이름 (아이디)">
+        <input type="password" id="chat-password" placeholder="비밀번호">
+        <button class="btn" onclick="handleLoginOrRegister()">입장하기 / 가입</button>
+        <p id="admin-tag" style="color:red; display:none; margin-top:8px; font-weight:bold; font-size:12px;">👑 마스터 모드 켜짐</p>
+      </div>
+    </div>
+
+    <div id="screen-chat" class="screen">
+      <div class="chat-header">
+        <div class="chat-title" id="room-title">🎋 전체 대나무숲</div>
+        <div class="header-btns">
+          <button class="invite-btn" onclick="inviteFriend()">➕ 초대</button>
+          <button class="logout-btn" onclick="exitChat()">🚪 나가기</button>
+        </div>
+      </div>
+
+      <div class="chat-messages" id="chat-box"></div>
+
+      <div class="chat-input-box">
+        <input type="text" class="chat-input" id="message-to-send" placeholder="메시지 입력..." onkeypress="handleKeyPress(event)">
+        <button class="send-btn" onclick="sendMessage()">전송</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BIN_ID = "6a59cb72da38895dfe697ea3"; 
+    const REQ_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+    const MASTER_KEY = "$2a$10$E8oNzfyairv9Nabgp8QfwOfeKmK2VnVBNKuH.yUu0M9MQj6xkv5Iy"; 
+
+    let myName = localStorage.getItem('chatName') || "";
+    let currentRoomId = "global"; // 기본은 전체방
+    let isAdmin = false; 
+    let chatInterval = null; 
+
+    window.onload = function() {
+      if (myName) document.getElementById('chat-nickname').value = myName;
+    };
+
+    function askAdminPassword() {
+      const password = prompt("마스터 비밀번호를 입력하세요:");
+      if (password === "0201") {
+        isAdmin = true;
+        alert("👑 마스터 권한 승인! 모든 사람의 메시지를 지울 수 있습니다.");
+        document.getElementById('admin-tag').style.display = 'block';
+        updateMessagesView();
+      }
+    }
+
+    function handleLoginOrRegister() {
+      const nameInput = document.getElementById('chat-nickname').value.trim();
+      const passInput = document.getElementById('chat-password').value.trim();
+      if (!nameInput || !passInput) return alert("이름과 비밀번호를 적어주세요!");
+
+      fetch(`${REQ_URL}/latest`, {
+        method: 'GET',
+        headers: { 'X-Master-Key': MASTER_KEY, 'X-Bin-Meta': 'false' }
+      })
+      .then(res => res.json())
+      .then(data => {
+        let serverData = data || {};
+        if (Array.isArray(serverData) || !serverData.users) {
+          serverData = { users: {}, messages: [] };
+        }
+
+        const existingPassword = serverData.users[nameInput];
+        if (existingPassword === undefined) {
+          if (confirm(`'${nameInput}' 이름으로 가입하시겠습니까?`)) {
+            serverData.users[nameInput] = passInput;
+            return fetch(REQ_URL, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', 'X-Master-Key': MASTER_KEY },
+              body: JSON.stringify(serverData)
+            }).then(() => enterChatRoom(nameInput));
+          }
+        } else {
+          if (existingPassword === passInput) {
+            enterChatRoom(nameInput);
+          } else {
+            alert("❌ 비밀번호가 틀렸습니다!");
+          }
+        }
+      });
+    }
+
+    function enterChatRoom(username) {
+      myName = username;
+      localStorage.setItem('chatName', myName);
+      document.getElementById('screen-login').classList.remove('active');
+      document.getElementById('screen-chat').classList.add('active');
+      loadMessages();
+      chatInterval = setInterval(loadMessages, 2000); 
+    }
+
+    /* ➕ 오른쪽 위 초대 버튼 기능! */
+    function inviteFriend() {
+      const friendName = prompt("초대하고 싶은 친구의 이름을 적으세요:");
+      if (!friendName || friendName.trim() === "") return;
+      
+      const cleanFriend = friendName.trim();
+      if (cleanFriend === myName) return alert("나 말고 친구 이름을 입력해 주세요!");
+
+      // 두 사람의 이름을 알파벳/한글 순으로 정렬해서 하나의 '비밀 방 ID'를 생성
+      const roomArr = [myName, cleanFriend].sort();
+      currentRoomId = `room_${roomArr[0]}_${roomArr[1]}`;
+
+      document.getElementById('room-title').innerText = `💬 ${cleanFriend}님과의 단톡방`;
+      alert(`🎉 '${cleanFriend}'님과의 비밀 단톡방이 만들어졌습니다!\n친구도 자기 이름으로 접속해서 똑같이 '${myName}'을 초대하면 이 방으로 들어옵니다.`);
+      loadMessages();
+    }
+
+    function exitChat() {
+      clearInterval(chatInterval);
+      currentRoomId = "global";
+      document.getElementById('room-title').innerText = "🎋 전체 대나무숲";
+      document.getElementById('screen-chat').classList.remove('active');
+      document.getElementById('screen-login').classList.add('active');
+    }
+
+    function handleKeyPress(e) { if (e.key === 'Enter') sendMessage(); }
+
+    let globalMessages = []; 
+
+    function loadMessages() {
+      fetch(`${REQ_URL}/latest`, {
+        method: 'GET',
+        headers: { 'X-Master-Key': MASTER_KEY, 'X-Bin-Meta': 'false' }
+      })
+      .then(res => res.json())
+      .then(data => {
+        globalMessages = (data && data.messages) ? data.messages : [];
+        updateMessagesView();
+      });
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('message-to-send');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = ""; 
+
+      fetch(`${REQ_URL}/latest`, {
+        method: 'GET',
+        headers: { 'X-Master-Key': MASTER_KEY, 'X-Bin-Meta': 'false' }
+      })
+      .then(res => res.json())
+      .then(data => {
+        let serverData = data || {};
+        if (!serverData.messages) serverData.messages = [];
+        
+        serverData.messages.push({
+          id: 'chat_' + Date.now(),
+          roomId: currentRoomId, // 현재 개설된 방 ID 저장!
+          sender: myName,
+          message: text
+        });
+
+        if (serverData.messages.length > 100) serverData.messages = serverData.messages.slice(-100);
+
+        return fetch(REQ_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Master-Key': MASTER_KEY },
+          body: JSON.stringify(serverData)
+        });
+      })
+      .then(() => loadMessages());
+    }
+
+    /* ❌ 내가 쓴 글 또는 마스터 삭제 기능 */
+    function deleteChatMessage(chatId) {
+      if (!confirm("이 메시지를 삭제하시겠습니까?")) return;
+
+      fetch(`${REQ_URL}/latest`, {
+        method: 'GET',
+        headers: { 'X-Master-Key': MASTER_KEY, 'X-Bin-Meta': 'false' }
+      })
+      .then(res => res.json())
+      .then(data => {
+        let serverData = data || {};
+        if (!serverData.messages) return;
+
+        serverData.messages = serverData.messages.filter(item => item.id !== chatId);
+
+        return fetch(REQ_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Master-Key': MASTER_KEY },
+          body: JSON.stringify(serverData)
+        });
+      })
+      .then(() => loadMessages());
+    }
+
+    function updateMessagesView() {
+      const box = document.getElementById('chat-box');
+      const isAtBottom = box.scrollHeight - box.clientHeight <= box.scrollTop + 50;
+      box.innerHTML = "";
+
+      // 현재 방 ID와 일치하는 메시지만 걸러내기!
+      const roomMessages = globalMessages.filter(m => (m.roomId || "global") === currentRoomId);
+
+      if (roomMessages.length === 0) {
+        box.innerHTML = `<p style="text-align:center; color:#999; margin-top:50px; font-size:13px;">비밀 대화를 시작해 보세요! 💬</p>`;
+        return;
+      }
+
+      roomMessages.forEach(msg => {
+        const div = document.createElement('div');
+        const msgId = msg.id;
+        const isMyMessage = (msg.sender === myName);
+        
+        div.className = isMyMessage ? 'message-bubble msg-me' : 'message-bubble msg-other';
+
+        // 💡 핵심: 내가 쓴 글이거나, 마스터 권한이 있을 때만 삭제(×) 버튼 생성!
+        const showDeleteBtn = (isMyMessage || isAdmin);
+        const deleteBtnHTML = showDeleteBtn ? `<button class="msg-delete-btn" onclick="deleteChatMessage('${msgId}')">×</button>` : '';
+
+        div.innerHTML = `
+          ${deleteBtnHTML}
+          <div class="message-sender">${msg.sender}</div>
+          <div class="message-text">${msg.message}</div>
+        `;
+
+        box.appendChild(div);
+      });
+
+      if (isAtBottom || roomMessages.length <= 5) box.scrollTop = box.scrollHeight;
+    }
+  </script>
+</body>
+</html>
