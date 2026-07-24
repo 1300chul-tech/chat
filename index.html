@@ -44,11 +44,17 @@
 
     /* --- 채팅창 --- */
     .chat-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #e8f5e9; padding-bottom: 10px; }
-    .chat-title { font-size: 15px; font-weight: bold; color: #2d5a27; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+    .chat-title { font-size: 14px; font-weight: bold; color: #2d5a27; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
     
-    .header-btns { display: flex; gap: 5px; }
-    .invite-btn { background: #ffd857; border: none; padding: 5px 10px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; }
-    .logout-btn { background: #f5f5f5; border: 1px solid #ccc; padding: 5px 8px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+    .header-btns { display: flex; gap: 4px; }
+    .invite-btn { background: #ffd857; border: none; padding: 5px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; cursor: pointer; }
+    .list-btn { background: #e8f5e9; color: #2d5a27; border: 1px solid #c8e6c9; padding: 5px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; cursor: pointer; }
+    .logout-btn { background: #f5f5f5; border: 1px solid #ccc; padding: 5px 6px; border-radius: 8px; font-size: 11px; cursor: pointer; }
+
+    /* 단톡방 목록 레이어 */
+    .room-list-box { display: none; background: #f0f8f0; padding: 10px; border-radius: 10px; margin-bottom: 10px; max-height: 120px; overflow-y: auto; border: 1px solid #c8e6c9; }
+    .room-item { background: white; padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 12px; cursor: pointer; display: flex; justify-content: space-between; font-weight: bold; color: #333; }
+    .room-item:hover { background: #ffd857; }
 
     .chat-messages { flex-grow: 1; overflow-y: auto; padding: 10px 0; display: flex; flex-direction: column; gap: 10px; }
     
@@ -58,7 +64,6 @@
     .msg-other { align-self: flex-start; background: #e8f5e9; border-top-left-radius: 2px; }
     .msg-me { align-self: flex-end; background: #ffd857; border-top-right-radius: 2px; text-align: left; }
 
-    /* ❌ 지우기 버튼 (내 글이거나 마스터일 때 등장!) */
     .msg-delete-btn { position: absolute; top: -6px; right: -6px; background: #e53935; color: white; border: none; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; cursor: pointer; line-height: 18px; text-align: center; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
 
     .chat-input-box { display: flex; gap: 8px; padding-top: 10px; border-top: 2px solid #e8f5e9; }
@@ -97,10 +102,14 @@
       <div class="chat-header">
         <div class="chat-title" id="room-title">🎋 전체 대나무숲</div>
         <div class="header-btns">
+          <button class="list-btn" onclick="toggleRoomList()">📋 목록</button>
           <button class="invite-btn" onclick="inviteFriend()">➕ 초대</button>
           <button class="logout-btn" onclick="exitChat()">🚪 나가기</button>
         </div>
       </div>
+
+      <!-- 내 단톡방 목록 박스 -->
+      <div id="room-list" class="room-list-box"></div>
 
       <div class="chat-messages" id="chat-box"></div>
 
@@ -117,9 +126,10 @@
     const MASTER_KEY = "$2a$10$E8oNzfyairv9Nabgp8QfwOfeKmK2VnVBNKuH.yUu0M9MQj6xkv5Iy"; 
 
     let myName = localStorage.getItem('chatName') || "";
-    let currentRoomId = "global"; // 기본은 전체방
+    let currentRoomId = "global"; 
     let isAdmin = false; 
     let chatInterval = null; 
+    let myRooms = JSON.parse(localStorage.getItem('mySavedRooms') || "{}");
 
     window.onload = function() {
       if (myName) document.getElementById('chat-nickname').value = myName;
@@ -129,7 +139,7 @@
       const password = prompt("마스터 비밀번호를 입력하세요:");
       if (password === "0201") {
         isAdmin = true;
-        alert("👑 마스터 권한 승인! 모든 사람의 메시지를 지울 수 있습니다.");
+        alert("👑 마스터 권한 승인!");
         document.getElementById('admin-tag').style.display = 'block';
         updateMessagesView();
       }
@@ -176,11 +186,12 @@
       localStorage.setItem('chatName', myName);
       document.getElementById('screen-login').classList.remove('active');
       document.getElementById('screen-chat').classList.add('active');
+      renderRoomList();
       loadMessages();
       chatInterval = setInterval(loadMessages, 2000); 
     }
 
-    /* ➕ 오른쪽 위 초대 버튼 기능! */
+    /* ➕ 초대 및 방 저장 기능 */
     function inviteFriend() {
       const friendName = prompt("초대하고 싶은 친구의 이름을 적으세요:");
       if (!friendName || friendName.trim() === "") return;
@@ -188,13 +199,42 @@
       const cleanFriend = friendName.trim();
       if (cleanFriend === myName) return alert("나 말고 친구 이름을 입력해 주세요!");
 
-      // 두 사람의 이름을 알파벳/한글 순으로 정렬해서 하나의 '비밀 방 ID'를 생성
       const roomArr = [myName, cleanFriend].sort();
-      currentRoomId = `room_${roomArr[0]}_${roomArr[1]}`;
+      const roomId = `room_${roomArr[0]}_${roomArr[1]}`;
 
-      document.getElementById('room-title').innerText = `💬 ${cleanFriend}님과의 단톡방`;
-      alert(`🎉 '${cleanFriend}'님과의 비밀 단톡방이 만들어졌습니다!\n친구도 자기 이름으로 접속해서 똑같이 '${myName}'을 초대하면 이 방으로 들어옵니다.`);
+      // 내 목록에 저장!
+      myRooms[roomId] = cleanFriend;
+      localStorage.setItem('mySavedRooms', JSON.stringify(myRooms));
+
+      switchRoom(roomId, cleanFriend);
+      renderRoomList();
+    }
+
+    function switchRoom(roomId, friendName) {
+      currentRoomId = roomId;
+      if (roomId === 'global') {
+        document.getElementById('room-title').innerText = "🎋 전체 대나무숲";
+      } else {
+        document.getElementById('room-title').innerText = `💬 ${friendName}님과의 방`;
+      }
+      document.getElementById('room-list').style.display = 'none';
       loadMessages();
+    }
+
+    function toggleRoomList() {
+      const listDiv = document.getElementById('room-list');
+      listDiv.style.display = (listDiv.style.display === 'block') ? 'none' : 'block';
+    }
+
+    function renderRoomList() {
+      const listDiv = document.getElementById('room-list');
+      let html = `<div class="room-item" onclick="switchRoom('global', '')">🎋 전체 대나무숲 바로가기</div>`;
+      
+      for (let rId in myRooms) {
+        html += `<div class="room-item" onclick="switchRoom('${rId}', '${myRooms[rId]}')">💬 ${myRooms[rId]} 단톡방 <span>입장 ></span></div>`;
+      }
+      
+      listDiv.innerHTML = html;
     }
 
     function exitChat() {
@@ -217,6 +257,22 @@
       .then(res => res.json())
       .then(data => {
         globalMessages = (data && data.messages) ? data.messages : [];
+        
+        // 내가 아직 목록에 안 넣은 방이라도, 상대방이 나에게 메시지를 남겼으면 목록에 자동 추가!
+        globalMessages.forEach(m => {
+          if (m.roomId && m.roomId.startsWith('room_')) {
+            const parts = m.roomId.replace('room_', '').split('_');
+            if (parts.includes(myName)) {
+              const otherUser = parts.find(u => u !== myName);
+              if (otherUser && !myRooms[m.roomId]) {
+                myRooms[m.roomId] = otherUser;
+                localStorage.setItem('mySavedRooms', JSON.stringify(myRooms));
+                renderRoomList();
+              }
+            }
+          }
+        });
+
         updateMessagesView();
       });
     }
@@ -238,7 +294,7 @@
         
         serverData.messages.push({
           id: 'chat_' + Date.now(),
-          roomId: currentRoomId, // 현재 개설된 방 ID 저장!
+          roomId: currentRoomId,
           sender: myName,
           message: text
         });
@@ -254,7 +310,6 @@
       .then(() => loadMessages());
     }
 
-    /* ❌ 내가 쓴 글 또는 마스터 삭제 기능 */
     function deleteChatMessage(chatId) {
       if (!confirm("이 메시지를 삭제하시겠습니까?")) return;
 
@@ -283,7 +338,6 @@
       const isAtBottom = box.scrollHeight - box.clientHeight <= box.scrollTop + 50;
       box.innerHTML = "";
 
-      // 현재 방 ID와 일치하는 메시지만 걸러내기!
       const roomMessages = globalMessages.filter(m => (m.roomId || "global") === currentRoomId);
 
       if (roomMessages.length === 0) {
@@ -298,7 +352,6 @@
         
         div.className = isMyMessage ? 'message-bubble msg-me' : 'message-bubble msg-other';
 
-        // 💡 핵심: 내가 쓴 글이거나, 마스터 권한이 있을 때만 삭제(×) 버튼 생성!
         const showDeleteBtn = (isMyMessage || isAdmin);
         const deleteBtnHTML = showDeleteBtn ? `<button class="msg-delete-btn" onclick="deleteChatMessage('${msgId}')">×</button>` : '';
 
